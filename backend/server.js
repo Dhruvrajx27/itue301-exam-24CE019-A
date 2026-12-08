@@ -5,15 +5,25 @@ require("dotenv").config();
 
 const requestLogger = require("./middleware/requestLogger");
 
+const authRoutes = require("./routes/authRoutes");
+const hubRoutes = require("./routes/hubRoutes");
+const parcelRoutes = require("./routes/parcelRoutes");
+
 const app = express();
 
 app.use(requestLogger);
 app.use(cors());
 app.use(express.json());
 
+// Home route
 app.get("/", (req, res) => {
     res.send("SwiftParcel API is running");
 });
+
+// API routes
+app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/hubs", hubRoutes);
+app.use("/api/v1/parcels", parcelRoutes);
 
 // Unknown route handler
 app.use((req, res) => {
@@ -63,6 +73,7 @@ app.use((err, req, res, next) => {
     });
 });
 
+// Database connection
 mongoose.connect(process.env.MONGO_URI)
     .then(() => {
         console.log("MongoDB connected successfully");
