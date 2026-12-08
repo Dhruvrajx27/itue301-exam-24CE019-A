@@ -1,7 +1,11 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
+
 require("dotenv").config();
+
+// Register notification listener
+require("./listeners/notificationListener");
 
 const requestLogger = require("./middleware/requestLogger");
 
@@ -73,7 +77,7 @@ app.use((err, req, res, next) => {
     });
 });
 
-// Database connection
+// MongoDB connection
 mongoose.connect(process.env.MONGO_URI)
     .then(() => {
         console.log("MongoDB connected successfully");

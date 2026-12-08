@@ -3,10 +3,13 @@ const crypto = require("crypto");
 
 const Parcel = require("../models/Parcel");
 const Hub = require("../models/Hub");
+const Customer = require("../models/Customer");
 
 const authGuard = require("../middleware/authGuard");
 const authorize = require("../middleware/authorize");
 const validateParcel = require("../middleware/validateParcel");
+
+const parcelEvents = require("../events/parcelEvents");
 
 const router = express.Router();
 
@@ -17,7 +20,7 @@ const FLOW = [
     "delivered"
 ];
 
-// Book a parcel
+// 1. Book a parcel
 router.post("/",
     authGuard,
     authorize("customer"),
@@ -37,6 +40,15 @@ router.post("/",
                 return res.status(400).json({
                     success: false,
                     message: "Invalid or non-operational hub"
+                });
+            }
+
+            const customer = await Customer.findById(req.user.id);
+
+            if (!customer) {
+                return res.status(401).json({
+                    success: false,
+                    message: "Customer not found"
                 });
             }
 
@@ -62,6 +74,14 @@ router.post("/",
                 status: "booked"
             });
 
+            // Emit event after successful database insertion
+            parcelEvents.emit("parcel-booked", {
+                trackingId: parcel.trackingId,
+                destinationCity: parcel.destinationCity,
+                email: customer.email
+            });
+
+            // Respond without waiting for notification
             res.status(201).json({
                 success: true,
                 trackingId: parcel.trackingId,
@@ -74,7 +94,7 @@ router.post("/",
     }
 );
 
-// Get logged-in customer's parcels
+// 2. Get logged-in customer's parcels
 router.get("/my",
     authGuard,
     authorize("customer"),
@@ -97,7 +117,7 @@ router.get("/my",
     }
 );
 
-// Cancel parcel
+// 3. Cancel parcel
 router.patch("/:id/cancel",
     authGuard,
     async (req, res, next) => {
@@ -152,7 +172,7 @@ router.patch("/:id/cancel",
     }
 );
 
-// Agent updates parcel status
+// 4. Agent updates parcel status
 router.patch("/:id/status",
     authGuard,
     authorize("agent"),
