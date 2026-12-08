@@ -1,14 +1,34 @@
 const express = require("express");
+const NodeCache = require("node-cache");
 const Hub = require("../models/Hub");
 const authGuard = require("../middleware/authGuard");
 const authorize = require("../middleware/authorize");
 
 const router = express.Router();
 
-// Get all hubs
+const cache = new NodeCache({ stdTTL: 60 });
+
+const CACHE_KEY = "hubs:all";
+
+// Get all hubs with caching
 router.get("/", async (req, res, next) => {
     try {
-        const hubs = await Hub.find();
+        const cachedHubs = cache.get(CACHE_KEY);
+
+        if (cachedHubs !== undefined) {
+            res.set("X-Cache", "HIT");
+
+            return res.json({
+                success: true,
+                hubs: cachedHubs
+            });
+        }
+
+        const hubs = await Hub.find().lean();
+
+        cache.set(CACHE_KEY, hubs);
+
+        res.set("X-Cache", "MISS");
 
         res.json({
             success: true,
@@ -38,6 +58,9 @@ router.patch("/:id",
             hub.isOperational = !hub.isOperational;
 
             await hub.save();
+
+            // Invalidate cache after database update
+            cache.del(CACHE_KEY);
 
             res.json({
                 success: true,
